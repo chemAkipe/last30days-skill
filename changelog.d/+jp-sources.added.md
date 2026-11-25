@@ -1,0 +1,1 @@
+Added three opt-in Japanese sources (jp-custom): Qiita (official API v2, LGTM + stocks), Zenn (public JSON endpoint, likes), and Hatena Bookmark (public search RSS, bookmark counts). All are off by default and activate via `INCLUDE_SOURCES` or `--search`, following the dev.to opt-in pattern.

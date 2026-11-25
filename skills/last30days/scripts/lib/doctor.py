@@ -183,6 +183,9 @@ SOURCE_ORDER = (
     "polymarket",
     "github",
     "devto",
+    "qiita",
+    "zenn",
+    "hatenabookmark",
     "digg",
     "techmeme",
     "arxiv",
@@ -838,6 +841,39 @@ def _devto_record(config):
     )
 
 
+def _qiita_record(config):
+    requires = "none (official Qiita API v2)"
+    if "qiita" in env.include_sources(config):
+        return _record(status=health.OK, requires=requires)
+    return _record(
+        status="opt-in", requires=requires,
+        fix="add qiita to INCLUDE_SOURCES (or request it via --search qiita)",
+        note="off by default (jp-custom source)",
+    )
+
+
+def _zenn_record(config):
+    requires = "none (unofficial zenn.dev JSON endpoint)"
+    if "zenn" in env.include_sources(config):
+        return _record(status=health.OK, requires=requires)
+    return _record(
+        status="opt-in", requires=requires,
+        fix="add zenn to INCLUDE_SOURCES (or request it via --search zenn)",
+        note="off by default (jp-custom source)",
+    )
+
+
+def _hatenabookmark_record(config):
+    requires = "none (public search RSS)"
+    if "hatenabookmark" in env.include_sources(config):
+        return _record(status=health.OK, requires=requires)
+    return _record(
+        status="opt-in", requires=requires,
+        fix="add hatenabookmark to INCLUDE_SOURCES (or request it via --search hatenabookmark)",
+        note="off by default (jp-custom source)",
+    )
+
+
 def _polymarket_record(config):
     return _record(status=health.OK, requires="none (public API)")
 
@@ -1270,6 +1306,9 @@ _SOURCE_BUILDERS: Dict[str, Callable[[Dict[str, Any]], Dict[str, Any]]] = {
     "polymarket": _polymarket_record,
     "github": _github_record,
     "devto": _devto_record,
+    "qiita": _qiita_record,
+    "zenn": _zenn_record,
+    "hatenabookmark": _hatenabookmark_record,
     "digg": _digg_record,
     "techmeme": _techmeme_record,
     "arxiv": _arxiv_record,

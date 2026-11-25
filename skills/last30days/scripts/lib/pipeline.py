@@ -47,6 +47,7 @@ from . import (
     grok_x,
     grounding,
     hackernews,
+    hatenabookmark,
     health,
     hiring_signals,
     http,
@@ -67,6 +68,7 @@ from . import (
     planner,
     polymarket,
     providers,
+    qiita,
     query,
     reddit,
     reddit_envelope,
@@ -98,6 +100,7 @@ from . import (
     xquik,
     xurl_x,
     youtube_yt,
+    zenn,
 )
 from .cluster import cluster_candidates
 from .cluster_diversity import diversify_clusters
@@ -123,6 +126,7 @@ DEPTH_SETTINGS = {
 SEARCH_ALIAS = {
     "hn": "hackernews",
     "dev.to": "devto",
+    "hatebu": "hatenabookmark",
     "bsky": "bluesky",
     "truth": "truthsocial",
     "web": "grounding",
@@ -143,6 +147,7 @@ SEARCH_ALIAS = {
 MAX_SOURCE_FETCHES: dict[str, int] = {
     "x": 2, "jobs": 1, "linkedin": 1, "stocktwits": 1, "trustpilot": 1, "amazon": 1,
     "telegram": 1, "meta_ads": 1, "devto": 1,
+    "qiita": 1, "zenn": 1, "hatenabookmark": 1,
 }
 
 # Sources whose thin result is their normal success state, so the "<3 items"
@@ -684,6 +689,9 @@ MOCK_AVAILABLE_SOURCES = [
     "dripstack",
     "telegram",
     "devto",
+    "qiita",
+    "zenn",
+    "hatenabookmark",
 ]
 
 # Full set of searchable source names accepted by --search /
@@ -839,6 +847,14 @@ def available_sources(
         or config.get("_devto_tags")
     ):
         available.append("devto")
+    # Japanese sources (jp-custom) follow the same default-off policy: keyless
+    # public endpoints, but a default run must not send every topic to them.
+    # Opt in per run (--search qiita) or persistently (INCLUDE_SOURCES).
+    for _jp_source in ("qiita", "zenn", "hatenabookmark"):
+        if _jp_source in include_sources or (
+            requested_sources and _jp_source in requested_sources
+        ):
+            available.append(_jp_source)
     if which("digg-pp-cli"):
         available.append("digg")
     # arXiv is default-on when its Printing Press CLI is installed (zero auth).
@@ -3101,6 +3117,7 @@ def run(
             topic=topic,
         )
         _ensure_devto_in_plan(plan, available)
+        _ensure_jp_sources_in_plan(plan, available)
     if "corpus" in available and plan.subqueries:
         # Corpus is deterministic and user-registered, so it always gets one
         # bounded stream even when a quick/LLM plan omits it. Reuse the primary
@@ -5707,6 +5724,29 @@ def _ensure_devto_in_plan(plan: schema.QueryPlan, available: list[str]) -> None:
         plan.subqueries[0].sources.append("devto")
     if "devto" not in plan.source_weights:
         plan.source_weights["devto"] = _mean_source_weight(plan.source_weights)
+        plan.source_weights = planner._normalize_weights(plan.source_weights)
+
+
+def _ensure_jp_sources_in_plan(plan: schema.QueryPlan, available: list[str]) -> None:
+    """Give activated Japanese sources (jp-custom) the primary subquery.
+
+    Qiita, Zenn and Hatena Bookmark are off by default, so a host plan built
+    from the default source list never names them. Once INCLUDE_SOURCES or
+    --search turns one on, activation must not be a no-op. Same idiom as
+    _ensure_devto_in_plan, generalized to the three jp-custom sources.
+    """
+    if not plan.subqueries:
+        return
+    changed = False
+    for source in ("qiita", "zenn", "hatenabookmark"):
+        if source not in available:
+            continue
+        if not any(source in subquery.sources for subquery in plan.subqueries):
+            plan.subqueries[0].sources.append(source)
+        if source not in plan.source_weights:
+            plan.source_weights[source] = _mean_source_weight(plan.source_weights)
+            changed = True
+    if changed:
         plan.source_weights = planner._normalize_weights(plan.source_weights)
 
 
@@ -8972,6 +9012,30 @@ def _retrieve_stream_impl(
         items = devto.parse_devto_response(result, query=relevance_topic)
         # Comment enrichment is deferred to _finalize_items_by_source so it
         # lands on the articles that survive relevance pruning.
+        return items, _result_outcome_artifact(source, result)
+    if source == "qiita":
+        relevance_topic = raw_topic or topic or subquery.search_query
+        result = qiita.search_qiita(
+            relevance_topic, from_date, to_date, depth=depth,
+            search_query=subquery.search_query,
+        )
+        items = qiita.parse_qiita_response(result, query=relevance_topic)
+        return items, _result_outcome_artifact(source, result)
+    if source == "zenn":
+        relevance_topic = raw_topic or topic or subquery.search_query
+        result = zenn.search_zenn(
+            relevance_topic, from_date, to_date, depth=depth,
+            search_query=subquery.search_query,
+        )
+        items = zenn.parse_zenn_response(result, query=relevance_topic)
+        return items, _result_outcome_artifact(source, result)
+    if source == "hatenabookmark":
+        relevance_topic = raw_topic or topic or subquery.search_query
+        result = hatenabookmark.search_hatenabookmark(
+            relevance_topic, from_date, to_date, depth=depth,
+            search_query=subquery.search_query,
+        )
+        items = hatenabookmark.parse_hatenabookmark_response(result, query=relevance_topic)
         return items, _result_outcome_artifact(source, result)
     if source == "stocktwits":
         # Pass raw_topic so symbol detection sees the full topic, not the

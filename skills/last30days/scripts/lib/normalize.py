@@ -95,6 +95,9 @@ def normalize_source_items(
         ),
         "hackernews": _normalize_hackernews,
         "devto": _normalize_devto,
+        "qiita": _normalize_qiita,
+        "zenn": _normalize_zenn,
+        "hatenabookmark": _normalize_hatenabookmark,
         "stocktwits": _normalize_stocktwits,
         "dripstack": _normalize_dripstack,
         "bluesky": lambda s, i, idx, fd, td: _normalize_microblog(
@@ -652,6 +655,86 @@ def _normalize_devto(
         why_relevant=str(item.get("why_relevant") or ""),
         snippet=description or comment_text,
         metadata={**(item.get("metadata") or {}), "top_comments": top_comments},
+    )
+
+
+def _normalize_qiita(
+    source: str,
+    item: dict[str, Any],
+    index: int,
+    from_date: str,
+    to_date: str,
+) -> schema.SourceItem:
+    title = str(item.get("title") or "").strip()
+    return _source_item(
+        item_id=str(item.get("id") or f"QI{index + 1}"),
+        source=source,
+        title=title or f"Qiita article {index + 1}",
+        body=title,
+        url=str(item.get("url") or ""),
+        author=str(item.get("author") or ""),
+        container="Qiita",
+        published_at=item.get("date"),
+        date_confidence=_date_confidence(item, from_date, to_date, default="high"),
+        engagement=item.get("engagement") or {},
+        relevance_hint=item.get("relevance", 0.5),
+        why_relevant=str(item.get("why_relevant") or ""),
+        snippet=title,
+        metadata={**(item.get("metadata") or {}), "top_comments": []},
+    )
+
+
+def _normalize_zenn(
+    source: str,
+    item: dict[str, Any],
+    index: int,
+    from_date: str,
+    to_date: str,
+) -> schema.SourceItem:
+    title = str(item.get("title") or "").strip()
+    return _source_item(
+        item_id=str(item.get("id") or f"ZE{index + 1}"),
+        source=source,
+        title=title or f"Zenn article {index + 1}",
+        body=title,
+        url=str(item.get("url") or ""),
+        author=str(item.get("author") or ""),
+        container="Zenn",
+        published_at=item.get("date"),
+        date_confidence=_date_confidence(item, from_date, to_date, default="high"),
+        engagement=item.get("engagement") or {},
+        relevance_hint=item.get("relevance", 0.5),
+        why_relevant=str(item.get("why_relevant") or ""),
+        snippet=title,
+        metadata={**(item.get("metadata") or {}), "top_comments": []},
+    )
+
+
+def _normalize_hatenabookmark(
+    source: str,
+    item: dict[str, Any],
+    index: int,
+    from_date: str,
+    to_date: str,
+) -> schema.SourceItem:
+    title = str(item.get("title") or "").strip()
+    description = str(item.get("text") or "").strip()
+    body = "\n".join(part for part in [title, description] if part)
+    return _source_item(
+        item_id=str(item.get("id") or f"HB{index + 1}"),
+        source=source,
+        title=title or f"Hatena Bookmark entry {index + 1}",
+        body=body,
+        url=str(item.get("url") or ""),
+        author=str(item.get("author") or ""),
+        container="Hatena Bookmark",
+        published_at=item.get("date"),
+        date_confidence=_date_confidence(item, from_date, to_date, default="high"),
+        engagement=item.get("engagement") or {},
+        relevance_hint=item.get("relevance", 0.5),
+        why_relevant=str(item.get("why_relevant") or ""),
+        snippet=description or title,
+        metadata={**(item.get("metadata") or {}), "top_comments": []},
     )
 
 
