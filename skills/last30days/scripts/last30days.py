@@ -46,6 +46,9 @@ def ensure_supported_python(version_info: tuple[int, int, int] | object | None =
 
 ensure_supported_python()
 
+# Installed skill directories hold source; runtime imports must not add caches.
+sys.dont_write_bytecode = True
+
 if os.name == "nt":
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
@@ -272,14 +275,9 @@ def activate_telegram_for_explicit_sources(
 
 
 def slugify(value: str, max_length: int = 180) -> str:
-    slug = re.sub(r"[^a-z0-9]+", "-", value.lower()).strip("-")
-    if len(slug) > max_length:
-        # Filenames built from long topics can exceed the OS 255-byte limit
-        # (macOS errno 63). Truncate and append a hash of the full value so
-        # distinct long topics still get distinct, deterministic names.
-        digest = hashlib.sha1(slug.encode("utf-8")).hexdigest()[:10]
-        slug = f"{slug[:max_length].rstrip('-')}-{digest}"
-    return slug or "last30days"
+    from lib import library
+
+    return library.filename_slug(library.slugify(value), max_length)
 
 
 def sanitize_suffix(suffix: str) -> str:
@@ -678,6 +676,13 @@ def _add_preflight_research_writes(
         and (args.perplexity_search_type is None or not config.get("PERPLEXITY_API_KEY"))
     ):
         return
+    if not args.mock and not args.record_fixtures and not args.cached_report:
+        from lib import rust_accel
+        if rust_accel.would_auto_install_on_run():
+            preflight["conditional_writes"].append({
+                "kind": "native_core_on_first_run",
+                "path": str(rust_accel.install_bin_path()),
+            })
     mcp_preflight = args.preflight_engine_cache_dir is not None
     research_writes = preflight["conditional_writes" if mcp_preflight else "local_writes"]
     kind_suffix = "_on_save" if mcp_preflight else ""
@@ -5441,6 +5446,22 @@ def _main(
         elif args.clarify_broadly:
             hosted_kwargs["clarify"] = {"run_broadly": True}
         return hosted.run_hosted(topic, depth, **hosted_kwargs)
+
+    if (
+        topic
+        and not args.diagnose
+        and not args.mock
+        and not args.cached_report
+        and not args.record_fixtures
+        and not args.no_research_persistence
+        and not law7_blocked
+    ):
+        from lib import rust_accel
+        bootstrapped = rust_accel.ensure_installed_for_run()
+        if bootstrapped and bootstrapped.get("action") in {"installed", "upgraded"}:
+            ver = bootstrapped.get("version")
+            ver_tag = f" (v{ver})" if ver else ""
+            sys.stderr.write(f"[last30days] Installed native Rust core{ver_tag}\n")
 
     if args.lookback_days is None:
         args.lookback_days = 30
