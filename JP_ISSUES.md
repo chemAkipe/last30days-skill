@@ -67,6 +67,7 @@ jp-custom のコミット: f89e8146（設計書）、c857bdca（日本語ソー�
 - 優先度: 低 / 状態: open（運用で管理中）
 - 症状: pipeline.py の7か所、normalize.py、doctor.py に手を入れており、上流更新のたびに衝突しやすい。
 - 対処案: 週次監視 cron（last30days-upstream-watch）が衝突しそうなファイルの変更を先に報告する。取り込みは承認制・手作業。
+- 実績: 2026-11-30 に初回取り込み（v4.6.0 → v4.8.1、マージコミット 9ffa7b14）。衝突は想定どおり5ファイル（pipeline / normalize / doctor / SKILL.md / CONFIGURATION.md）で発生し解消済み。上流が _ensure_devto_in_plan を汎用の _ensure_opt_in_source_in_plan へ置き換えていたため、jp-custom 側の _ensure_jp_sources_in_plan は廃止して上流の汎用関数へ寄せた（独自コードが減り、次回以降の衝突面は縮小）。
 
 ## JP-010 証拠表示のラベルに空白がない
 
